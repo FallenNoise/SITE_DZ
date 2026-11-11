@@ -129,8 +129,8 @@
 
     </div> <!-- КОНЕЦ ЗОНЫ ОБНОВЛЕНИЯ HTMX -->
 
-    <!-- ПЛАВАЮЩАЯ КНОПКА "НАВЕРХ" -->
-    <button type="button" class="btn btn-warning rounded-circle shadow scroll-to-top-btn" id="btn-back-to-top" title="Вернуться наверх">
+    <!-- ПЛАВАЮЩАЯ КНОПКА "НАВЕРХ" С ПРЯМЫМ ВЫЗОВОМ СКРОЛЛА -->
+    <button type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'});" class="btn btn-warning rounded-circle shadow scroll-to-top-btn" id="btn-back-to-top" title="Вернуться наверх">
         <i class="bi bi-chevron-up fs-4 text-dark fw-bold"></i>
     </button>
 
@@ -145,14 +145,16 @@
     </style>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
+        // Скрипт отслеживания скролла, независимый от HTMX
+        window.addEventListener('scroll', function() {
             let mybutton = document.getElementById("btn-back-to-top");
-            window.addEventListener('scroll', function() {
-                if (window.scrollY > 300) { mybutton.style.display = "flex"; } else { mybutton.style.display = "none"; }
-            });
-            mybutton.addEventListener("click", function() {
-                window.scrollTo({ top: 0, behavior: "smooth" });
-            });
+            if (mybutton) {
+                if (window.scrollY > 300) { 
+                    mybutton.style.display = "flex"; 
+                } else { 
+                    mybutton.style.display = "none"; 
+                }
+            }
         });
     </script>
 
