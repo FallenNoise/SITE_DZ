@@ -116,12 +116,15 @@ class ProfileView(LoginRequiredMixin, View):
         history = request.user.viewed_products.all()
         orders = Order.objects.filter(
             user=request.user).order_by('-created_at')
+        my_comments = Comment.objects.filter(
+            author=request.user).select_related('product').order_by('-created_at')
 
         return render(request, 'shop/profile.html', {
             'my_products': my_products,
             'favorites': favorites,
             'history': history,
-            'orders': orders
+            'orders': orders,
+            'my_comments': my_comments,
         })
 
 
@@ -146,8 +149,6 @@ class AddToCartView(LoginRequiredMixin, View):
         messages.success(
             request, f'Товар "{product.name}" добавлен в корзину!')
         return redirect(request.META.get('HTTP_REFERER', 'index'))
-
-# НОВОЕ: Обработка кнопок +/- в корзине
 
 
 class UpdateCartQuantityView(LoginRequiredMixin, View):
@@ -174,8 +175,6 @@ class RemoveFromCartView(LoginRequiredMixin, View):
         messages.warning(request, 'Товар удален из корзины.')
         return redirect('cart')
 
-# НОВОЕ: Оформление заказа (Checkout)
-
 
 class CheckoutView(LoginRequiredMixin, View):
     def get(self, request):
@@ -196,7 +195,7 @@ class CheckoutView(LoginRequiredMixin, View):
         phone = request.POST.get('phone')
         address = request.POST.get('address')
         payment_method = request.POST.get(
-            'payment_method', 'cash')  # Получаем способ оплаты
+            'payment_method', 'cash')
         total = sum(item.get_cost() for item in cart.items.all())
 
         # 1. Создаем заказ с учетом оплаты

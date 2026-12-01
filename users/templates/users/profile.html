@@ -1,6 +1,28 @@
 {% extends 'base.html' %}
 {% block title %}Личный кабинет | Магазин Оранжевого настроения{% endblock %}
 
+{% block extra_head %}
+<style>
+    #profileTabs .nav-link {
+        color: #212529;
+        transition: all 0.2s ease;
+    }
+    #profileTabs .nav-link:hover:not(.active) {
+        background-color: #fff3e6;
+        color: #cc5200;
+    }
+    #profileTabs .nav-link.active {
+        color: #ffffff !important;
+    }
+    #profileTabs .nav-link.active i {
+        color: #ffffff !important;
+    }
+    .comment-card {
+        border-left: 4px solid #ff8c1a !important;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
@@ -18,18 +40,23 @@
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link fw-bold text-dark w-100 text-md-center" id="fav-tab" data-bs-toggle="tab" data-bs-target="#favorites-pane" type="button" role="tab">
+            <button class="nav-link fw-bold w-100 text-md-center" id="fav-tab" data-bs-toggle="tab" data-bs-target="#favorites-pane" type="button" role="tab">
                 <i class="bi bi-heart-fill text-danger me-1"></i> Избранное ({{ favorites.count }})
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link fw-bold text-dark w-100 text-md-center" id="history-tab" data-bs-toggle="tab" data-bs-target="#history-pane" type="button" role="tab">
-                <i class="bi bi-clock-history me-1"></i> История ({{ history.count }})
+            <button class="nav-link fw-bold w-100 text-md-center" id="history-tab" data-bs-toggle="tab" data-bs-target="#history-pane" type="button" role="tab">
+                <i class="bi bi-clock-history me-1"></i> История посещений ({{ history.count }})
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link fw-bold text-dark w-100 text-md-center" id="my-prod-tab" data-bs-toggle="tab" data-bs-target="#my-products-pane" type="button" role="tab">
+            <button class="nav-link fw-bold w-100 text-md-center" id="my-prod-tab" data-bs-toggle="tab" data-bs-target="#my-products-pane" type="button" role="tab">
                 <i class="bi bi-shop me-1"></i> Мои товары ({{ my_products.count }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold w-100 text-md-center" id="comments-tab" data-bs-toggle="tab" data-bs-target="#comments-pane" type="button" role="tab">
+                <i class="bi bi-chat-left-text me-1"></i> Мои комментарии ({{ my_comments.count }})
             </button>
         </li>
     </ul>
@@ -72,13 +99,13 @@
                             </table>
                         </div>
                         <div class="card-footer bg-white p-3 d-flex justify-content-between align-items-center">
-                        <small class="text-muted">
-                            <strong>Адрес:</strong> {{ order.address }} | 
-                            <strong>Телефон:</strong> {{ order.phone }} | 
-                            <strong>Оплата:</strong> <span class="badge bg-secondary">{{ order.get_payment_method_display }}</span>
-                        </small>
-                        <h5 class="fw-bold mb-0" style="color: #cc5200;">Итого: {{ order.total_price }} руб.</h5>
-                    </div>
+                            <small class="text-muted">
+                                <strong>Адрес:</strong> {{ order.address }} | 
+                                <strong>Телефон:</strong> {{ order.phone }} | 
+                                <strong>Оплата:</strong> <span class="badge bg-secondary">{{ order.get_payment_method_display }}</span>
+                            </small>
+                            <h5 class="fw-bold mb-0" style="color: #cc5200;">Итого: {{ order.total_price }} руб.</h5>
+                        </div>
                     </div>
                 </div>
                 {% empty %}
@@ -103,12 +130,12 @@
                         </div>
                     </div>
                 {% empty %}
-                    <div class="col-12 text-center text-muted py-5">У вас пока нет избранных товаров.</div>
+                    <div class="col-12 text-center text-muted py-5 border rounded bg-white shadow-sm">У вас пока нет избранных товаров.</div>
                 {% endfor %}
             </div>
         </div>
 
-        <!-- 3. ИСТОРИЯ ПРОСМОТРОВ -->
+        <!-- 3. ИСТОРИЯ ПОСЕЩЕНИЙ -->
         <div class="tab-pane fade" id="history-pane" role="tabpanel">
             <div class="row row-cols-1 row-cols-md-4 g-4">
                 {% for product in history %}
@@ -124,7 +151,7 @@
                         </div>
                     </div>
                 {% empty %}
-                    <div class="col-12 text-center text-muted py-5">Вы еще не просматривали товары.</div>
+                    <div class="col-12 text-center text-muted py-5 border rounded bg-white shadow-sm">Вы еще не просматривали товары.</div>
                 {% endfor %}
             </div>
         </div>
@@ -146,7 +173,50 @@
                         </div>
                     </div>
                 {% empty %}
-                    <div class="col-12 text-center text-muted py-5">Вы не выставили ни одного товара на продажу.</div>
+                    <div class="col-12 text-center text-muted py-5 border rounded bg-white shadow-sm">Вы не выставили ни одного товара на продажу.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- 5. МОИ КОММЕНТАРИИ -->
+        <div class="tab-pane fade" id="comments-pane" role="tabpanel">
+            <div class="row g-3">
+                {% for comment in my_comments %}
+                    <div class="col-12">
+                        <div class="card shadow-sm border-0 comment-card">
+                            <div class="card-body p-3">
+                                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-2 pb-2 border-bottom">
+                                    <div class="d-flex align-items-center gap-3">
+                                        {% if comment.product.image %}
+                                            <a href="{{ comment.product.get_absolute_url }}" hx-boost="true" hx-target="#htmx-content" hx-select="#htmx-content" hx-push-url="true" hx-swap="innerHTML">
+                                                <img src="{{ comment.product.image.url }}" alt="{{ comment.product.name }}" class="rounded" style="width: 48px; height: 48px; object-fit: cover;">
+                                            </a>
+                                        {% endif %}
+                                        <div>
+                                            <span class="text-muted small d-block">Комментарий к товару:</span>
+                                            <a href="{{ comment.product.get_absolute_url }}" class="fw-bold text-decoration-none text-primary" hx-boost="true" hx-target="#htmx-content" hx-select="#htmx-content" hx-push-url="true" hx-swap="innerHTML">
+                                                {{ comment.product.name }}
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar3 me-1"></i>{{ comment.created_at|date:"d M Y, H:i" }}
+                                        </small>
+                                        <a href="{{ comment.product.get_absolute_url }}" class="btn btn-outline-warning text-dark btn-sm" hx-boost="true" hx-target="#htmx-content" hx-select="#htmx-content" hx-push-url="true" hx-swap="innerHTML">
+                                            К товару <i class="bi bi-arrow-right ms-1"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                                <p class="mb-0 text-dark">{{ comment.text|linebreaksbr }}</p>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="col-12 text-center text-muted py-5 border rounded bg-white shadow-sm">
+                        <i class="bi bi-chat-left-dots fs-2 d-block mb-2"></i>
+                        Вы еще не оставляли комментариев к товарам.
+                    </div>
                 {% endfor %}
             </div>
         </div>
