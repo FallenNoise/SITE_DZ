@@ -45,6 +45,87 @@
             transform: scale(1.1);
         }
         .btn-orange-animated:focus, .btn-orange-animated:active { outline: none !important; box-shadow: none !important; }
+
+        /* Всплывающие уведомления (Toast) поверх страницы */
+        .orange-toast-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 1090;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: min(390px, calc(100vw - 24px));
+            pointer-events: none;
+        }
+        @media (max-width: 576px) {
+            .orange-toast-container {
+                top: 72px;
+                right: 12px;
+                left: 12px;
+                width: auto;
+            }
+        }
+        .orange-toast {
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 0.75rem;
+            background: #ffffff;
+            color: #212529;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            border-left: 5px solid #ff8c1a;
+            opacity: 0;
+            transform: translateY(-12px) scale(0.98);
+            transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+        }
+        .orange-toast.toast-visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+        /* Медленное плавное затухание */
+        .orange-toast.toast-fading {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.98);
+            transition: opacity 1.2s ease, transform 1.2s ease;
+        }
+        /* Быстрое закрытие по клику на крестик */
+        .orange-toast.toast-closing {
+            opacity: 0;
+            transform: translateX(20px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        .orange-toast-success { border-left-color: #198754; background: #f3fbf6; }
+        .orange-toast-warning { border-left-color: #ff8c1a; background: #fff9f0; }
+        .orange-toast-danger  { border-left-color: #dc3545; background: #fff5f5; }
+        .orange-toast-info    { border-left-color: #0d6efd; background: #f2f7ff; }
+
+        .orange-toast-icon {
+            font-size: 1.25rem;
+            line-height: 1.2;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .orange-toast-text {
+            flex-grow: 1;
+            font-size: 0.93rem;
+            font-weight: 500;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .orange-toast-close {
+            flex-shrink: 0;
+            opacity: 0.6;
+            transition: opacity 0.2s ease;
+        }
+        .orange-toast-close:hover {
+            opacity: 1;
+        }
     </style>
 </head>
 
@@ -114,6 +195,15 @@
             </div>
         </nav>
 
+        <!-- Скрытый буфер Django-сообщений (подхватывается JS при загрузке и HTMX-переходах) -->
+        {% if messages %}
+            <div id="htmx-messages-payload" class="d-none">
+                {% for message in messages %}
+                    <div class="js-toast-source" data-level="{{ message.tags }}" data-text="{{ message }}"></div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
         <!-- Основной контейнер для контента страниц -->
         <main class="container mt-4">
             {% block content %}
@@ -128,6 +218,10 @@
         </footer>
 
     </div> <!-- КОНЕЦ ЗОНЫ ОБНОВЛЕНИЯ HTMX -->
+
+    <!-- ПРИЁМНИК OOB-УВЕДОМЛЕНИЙ И ГЛОБАЛЬНЫЙ КОНТЕЙНЕР ВСПЛЫВАЮЩИХ ТОСТОВ -->
+    <div id="toast-inbox" class="d-none"></div>
+    <div id="toast-container" class="orange-toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <!-- ПЛАВАЮЩАЯ КНОПКА "НАВЕРХ" С ПРЯМЫМ ВЫЗОВОМ СКРОЛЛА -->
     <button type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'});" class="btn btn-warning rounded-circle shadow scroll-to-top-btn" id="btn-back-to-top" title="Вернуться наверх">
@@ -195,6 +289,149 @@
                 audio.play().then(() => attachPlayerControls()).catch(e => console.log("Автозапуск заблокирован", e));
             }
         }, { once: true });
+    </script>
+
+    <!-- Менеджер всплывающих уведомлений + сохранение скролла при POST-действиях -->
+    <script>
+        (function () {
+            function getToastMeta(rawLevel) {
+                const level = (rawLevel || '').toLowerCase();
+                if (level.includes('success')) {
+                    return { cls: 'orange-toast-success', icon: 'bi-check-circle-fill text-success' };
+                }
+                if (level.includes('warning')) {
+                    return { cls: 'orange-toast-warning', icon: 'bi-exclamation-circle-fill text-warning' };
+                }
+                if (level.includes('error') || level.includes('danger')) {
+                    return { cls: 'orange-toast-danger', icon: 'bi-x-circle-fill text-danger' };
+                }
+                return { cls: 'orange-toast-info', icon: 'bi-info-circle-fill text-primary' };
+            }
+
+            function showOrangeToast(text, rawLevel) {
+                const container = document.getElementById('toast-container');
+                if (!container || !text) return;
+
+                const meta = getToastMeta(rawLevel);
+                const toast = document.createElement('div');
+                toast.className = 'orange-toast ' + meta.cls;
+                toast.setAttribute('role', 'status');
+
+                const iconEl = document.createElement('i');
+                iconEl.className = 'bi ' + meta.icon + ' orange-toast-icon';
+
+                const textEl = document.createElement('div');
+                textEl.className = 'orange-toast-text';
+                textEl.textContent = text;
+
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'btn-close btn-sm orange-toast-close';
+                closeBtn.setAttribute('aria-label', 'Закрыть');
+
+                toast.appendChild(iconEl);
+                toast.appendChild(textEl);
+                toast.appendChild(closeBtn);
+                container.appendChild(toast);
+
+                // Плавное появление
+                requestAnimationFrame(function () {
+                    toast.classList.add('toast-visible');
+                });
+
+                let hideTimer = null;
+                let removeTimer = null;
+                let isClosing = false;
+
+                function removeToastNow() {
+                    if (toast.parentNode) {
+                        toast.parentNode.removeChild(toast);
+                    }
+                }
+
+                function startSlowFadeOut() {
+                    if (isClosing) return;
+                    isClosing = true;
+                    toast.classList.remove('toast-visible');
+                    toast.classList.add('toast-fading');
+                    removeTimer = setTimeout(removeToastNow, 1250);
+                }
+
+                function closeImmediately() {
+                    if (isClosing) return;
+                    isClosing = true;
+                    clearTimeout(hideTimer);
+                    clearTimeout(removeTimer);
+                    toast.classList.remove('toast-visible');
+                    toast.classList.add('toast-closing');
+                    removeTimer = setTimeout(removeToastNow, 260);
+                }
+
+                function scheduleFadeOut(delay) {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(startSlowFadeOut, delay);
+                }
+
+                // Закрытие по кнопке
+                closeBtn.addEventListener('click', closeImmediately);
+
+                // Пауза автоскрытия при наведении мыши
+                toast.addEventListener('mouseenter', function () {
+                    if (isClosing) return;
+                    clearTimeout(hideTimer);
+                });
+                toast.addEventListener('mouseleave', function () {
+                    if (isClosing) return;
+                    scheduleFadeOut(2000);
+                });
+
+                // Держим 4 секунды, затем медленно затухаем (1.2 сек)
+                scheduleFadeOut(4000);
+            }
+
+            function flushMessagesToToasts() {
+                const sources = document.querySelectorAll('.js-toast-source');
+                sources.forEach(function (src) {
+                    const text = src.dataset.text;
+                    const level = src.dataset.level;
+                    src.remove();
+                    showOrangeToast(text, level);
+                });
+            }
+
+            // Сохранение позиции скролла при POST-формах на той же странице (например, карточка товара/корзина)
+            let postScrollState = null;
+
+            document.addEventListener('DOMContentLoaded', flushMessagesToToasts);
+            document.body.addEventListener('htmx:oobAfterSwap', flushMessagesToToasts);
+
+            document.body.addEventListener('htmx:beforeRequest', function (evt) {
+                const verb = (evt.detail && evt.detail.requestConfig && evt.detail.requestConfig.verb || '').toLowerCase();
+                if (verb === 'post') {
+                    postScrollState = {
+                        url: window.location.pathname + window.location.search,
+                        y: window.scrollY
+                    };
+                } else {
+                    postScrollState = null;
+                }
+            });
+
+            document.body.addEventListener('htmx:afterSwap', function () {
+                if (postScrollState && (window.location.pathname + window.location.search) === postScrollState.url) {
+                    window.scrollTo({ top: postScrollState.y, behavior: 'instant' });
+                }
+                flushMessagesToToasts();
+            });
+
+            document.body.addEventListener('htmx:afterSettle', function () {
+                if (postScrollState && (window.location.pathname + window.location.search) === postScrollState.url) {
+                    window.scrollTo({ top: postScrollState.y, behavior: 'instant' });
+                }
+                postScrollState = null;
+                flushMessagesToToasts();
+            });
+        })();
     </script>
     
     {% block extra_js %}{% endblock %}
