@@ -60,11 +60,14 @@ class ProductDetailView(DetailView):
         return response
 
 
-class ProductCreateView(LoginRequiredMixin, CreateView):
+class ProductCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Product
     fields = ['name', 'category', 'manufacturer',
               'tags', 'description', 'price', 'image']
     template_name = 'shop/add_product.html'
+
+    def test_func(self):
+        return self.request.user.is_staff
 
     def form_valid(self, form):
         form.instance.owner = self.request.user
